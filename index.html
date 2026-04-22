@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧閃卡 - 終極穩定校正版</title>
+    <style>
+        :root {
+            --again: #ff4d4f; --hard: #ffa940; --good: #73d13d; --easy: #40a9ff;
+            --primary: #1890ff; --bg: #f5f7fa;
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; height: 100vh; margin: 0; overflow: hidden;
+        }
+
+        .header { width: 400px; margin-bottom: 20px; }
+        .progress-bar-bg { background: #e8e8e8; height: 6px; border-radius: 3px; }
+        .progress-bar-fill { background: #333; height: 100%; width: 0%; transition: width 0.3s; }
+        .stats-num { text-align: center; font-size: 0.85em; color: #999; margin-top: 8px; font-weight: bold; }
+
+        .card-container { width: 450px; height: 550px; perspective: 1000px; cursor: pointer; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.4s; transform-style: preserve-3d; }
+        .flipped .card-inner { transform: rotateY(180deg); }
+
+        .card-front, .card-back {
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            background: white; border-radius: 30px; border: 1px solid #eee;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            display: flex; flex-direction: column; align-items: center; padding: 40px; box-sizing: border-box;
+        }
+        .card-back { transform: rotateY(180deg); overflow-y: auto; }
+
+        .front-word { font-size: 4.5em; margin: auto 0; color: #1a1a1a; font-weight: bold; }
+        
+        .back-word { font-size: 2.5em; margin: 0; color: #1a1a1a; }
+        .ipa-display { font-family: 'Arial'; color: #1890ff; font-size: 1.4em; margin: 5px 0; }
+        .translation { font-size: 2em; color: #333; margin: 15px 0; font-weight: bold; }
+        
+        .example-box { width: 100%; background: #f9f9f9; padding: 15px; border-radius: 15px; text-align: left; margin: 10px 0; }
+        .example-en { font-size: 1.05em; color: #444; line-height: 1.4; margin-bottom: 8px; display: block; }
+        .example-zh { font-size: 0.9em; color: #888; line-height: 1.4; display: block; border-top: 1px solid #eee; padding-top: 8px; }
+
+        .exam-view { display: none; width: 100%; text-align: left; height: 100%; flex-direction: column; }
+        .exam-title { color: var(--again); font-weight: bold; margin-bottom: 15px; font-size: 1.4em; border-bottom: 2px solid #eee; }
+        .exam-text { font-size: 1.25em; line-height: 1.8; color: #333; }
+        .exam-text u { text-decoration: underline; font-weight: bold; color: var(--primary); }
+
+        .response-box { display: flex; gap: 10px; width: 100%; margin-top: auto; }
+        .btn-wrapper { text-align: center; flex: 1; }
+        .num-btn {
+            width: 100%; height: 45px; border-radius: 12px; border: none;
+            color: white; font-weight: bold; font-size: 1.1em; cursor: pointer; margin-bottom: 4px;
+        }
+        .btn-desc { font-size: 0.6em; color: #aaa; font-weight: bold; }
+
+        .shortcut-hint {
+            margin-top: 25px; display: flex; flex-direction: column; gap: 8px; background: #fff; padding: 15px 25px; border-radius: 20px; font-size: 0.75em; color: #999; box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        .hint-row { display: flex; gap: 15px; justify-content: center; }
+        .key { color: #555; font-weight: bold; background: #f0f0f0; padding: 2px 6px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div id="learningZone">
+        <div class="header">
+            <div class="progress-bar-bg"><div id="progressBar" class="progress-bar-fill"></div></div>
+            <div id="statsNum" class="stats-num">Initializing...</div>
+        </div>
+
+        <div class="card-container" id="cardContainer" onclick="flipCard()">
+            <div class="card-inner">
+                <!-- 正面 -->
+                <div class="card-front">
+                    <div id="normalFront" style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                        <h1 id="frontWord" class="front-word">Word</h1>
+                        <p style="color:#eee; font-size:0.7em; margin-top:auto;">SPACE / 0 TO FLIP</p>
+                    </div>
+                    <div id="examFront" class="exam-view">
+                        <div class="exam-title">考核：英文閱讀</div>
+                        <div id="examTextEng" class="exam-text"></div>
+                        <p style="color:var(--primary); font-size:0.8em; margin-top:15px;">🔊 按 G / 5 聽全文</p>
+                        <p style="color:#ddd; font-size:0.7em; margin-top:auto; text-align:center;">SPACE 查看中文翻譯</p>
+                    </div>
+                </div>
+
+                <!-- 背面 -->
+                <div class="card-back">
+                    <div id="normalBack" style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center;">
+                        <h2 id="backWordDisplay" class="back-word">Word</h2>
+                        <div id="backIpa" class="ipa-display">/ipa/</div>
+                        <div id="backTranslation" class="translation"></div>
+                        <div class="example-box">
+                            <span id="exEn" class="example-en"></span>
+                            <span id="exZh" class="example-zh"></span>
+                        </div>
+                        <button style="margin:10px; cursor:pointer; padding:5px 15px; border-radius:20px; border:1px solid #ddd;" onclick="event.stopPropagation(); playAudio();">🔊 聽發音 (G)</button>
+                        
+                        <div class="response-box" onclick="event.stopPropagation();">
+                            <div class="btn-wrapper"><button class="num-btn" style="background:var(--again)" onclick="handleResponse('again')">1</button><span class="btn-desc">Again<br>立刻重現</span></div>
+                            <div class="btn-wrapper"><button class="num-btn" style="background:var(--hard)" onclick="handleResponse('hard')">2</button><span class="btn-desc">Hard<br>5張內</span></div>
+                            <div class="btn-wrapper"><button class="num-btn" style="background:var(--good)" onclick="handleResponse('good')">3</button><span class="btn-desc">Good<br>隊尾重現</span></div>
+                            <div class="btn-wrapper"><button class="num-btn" style="background:var(--easy)" onclick="handleResponse('easy')">4</button><span class="btn-desc">Easy<br>移除卡片</span></div>
+                        </div>
+                    </div>
+                    <div id="examBack" class="exam-view">
+                        <div class="exam-title">考核：中文對照</div>
+                        <div id="examTextChi" class="exam-text"></div>
+                        <button onclick="resetData()" style="margin-top:auto; padding:15px; border-radius:15px; background:#333; color:white; border:none; cursor:pointer; font-weight:bold;">完成練習並重置隨機</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="shortcut-hint">
+            <div class="hint-row">
+                <div><span class="key">Space / 0</span> 翻面 / 默認Good</div>
+                <div><span class="key">G / 5</span> 朗讀</div>
+            </div>
+            <div class="hint-row">
+                <div><span class="key">1 / A</span> Again(立刻)</div>
+                <div><span class="key">2 / S</span> Hard(5張內)</div>
+                <div><span class="key">3 / D</span> Good(隊尾)</div>
+                <div><span class="key">4 / F</span> Easy(移除)</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'VOCAB_PRO_V13';
+        const rawData = [
+            ["Agenda", "[əˈdʒendə]", "n.", "議程", "Check the agenda before the meeting.", "會議開始前請檢查議程。"],
+            ["Analysis", "[əˈnæləsɪs]", "n.", "分析", "We need a market analysis.", "我們需要市場分析。"],
+            ["Application", "[ˌæplɪˈkeɪʃn]", "n.", "申請", "He submitted his job application.", "他提交了職位申請。"],
+            ["Appointment", "[əˈpɔɪntmənt]", "n.", "任命/約定", "She is happy with her appointment.", "她對自己的任命感到滿意。"],
+            ["Communicate", "[kəˈmjuːɪkeɪt]", "vi.", "溝通", "Communicate with your teammates.", "與你的隊友溝通。"],
+            ["Compensation", "[ˌkɒmpenˈseɪʃn]", "n.", "報酬/補償", "They offer competitive compensation.", "他們提供有競爭力的報酬。"],
+            ["Corporate", "[ˈkɔːpərət]", "a.", "公司的", "He left the corporate world.", "他離開了企業界。"],
+            ["Employment", "[ɪmˈplɔɪmənt]", "n.", "雇用", "His employment contract was renewed.", "他的雇用合同續約了。"],
+            ["Outcome", "[ˈaʊtkʌm]", "n.", "結果", "We are waiting for the final outcome.", "我們正在等待最終結果。"],
+            ["Salary", "[ˈsæləri]", "n.", "薪水", "They are satisfied with the salary.", "他們對薪水感到滿意。"]
+        ];
+
+        // 考核數據：英文無底線，中文含底線
+        const examData = {
+            english: "After starting employment in the corporate world, he checked the agenda for his first appointment. He conducted a market analysis to ensure a good outcome. To communicate his value, he filed an application for a higher salary and better compensation.",
+            chinese: "在進入<u>企業</u>界獲得<u>雇用</u>後，他查看了會議<u>議程</u>，為第一次<u>預約</u>做準備。他進行了市場<u>分析</u>以確保良好的<u>結果</u>。為了<u>溝通</u>他的價值，他提交了一份調升<u>薪水</u>和更好<u>報酬</u>的<u>申請</u>。"
+        };
+
+        let workingQueue = [];
+        let stats = { again: 0, hard: 0, good: 0, easy: 0 };
+        let totalOriginal = 10;
+        let isFlipped = false;
+        let isExamMode = false;
+        let preferredVoice = null;
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function loadVoices() {
+            const voices = window.speechSynthesis.getVoices();
+            preferredVoice = voices.find(v => v.name.includes('Google') && v.lang.startsWith('en')) ||
+                             voices.find(v => v.name.includes('Aria') && v.lang.startsWith('en')) ||
+                             voices.find(v => v.lang.startsWith('en'));
+        }
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+
+        function init() {
+            loadVoices();
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                const data = JSON.parse(saved);
+                workingQueue = data.queue;
+                stats = data.stats;
+                totalOriginal = data.total;
+                isExamMode = data.isExamMode;
+            } else {
+                const shuffledData = shuffle([...rawData]);
+                workingQueue = shuffledData.map(d => ({
+                    word: d[0], ipa: d[1], pos: d[2], translation: d[3], example: d[4], exZh: d[5]
+                }));
+                totalOriginal = workingQueue.length;
+            }
+            render();
+            setupKeyboard();
+        }
+
+        function render() {
+            document.getElementById('cardContainer').classList.remove('flipped');
+            isFlipped = false;
+
+            if (workingQueue.length === 0) {
+                isExamMode = true;
+                showExam();
+            } else {
+                showNormal();
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                queue: workingQueue, stats: stats, total: totalOriginal, isExamMode: isExamMode
+            }));
+        }
+
+        function showNormal() {
+            document.getElementById('normalFront').style.display = 'flex';
+            document.getElementById('normalBack').style.display = 'flex';
+            document.getElementById('examFront').style.display = 'none';
+            document.getElementById('examBack').style.display = 'none';
+
+            const card = workingQueue[0];
+            document.getElementById('frontWord').innerText = card.word;
+            document.getElementById('backWordDisplay').innerText = card.word;
+            document.getElementById('backIpa').innerText = card.ipa;
+            document.getElementById('backTranslation').innerText = card.translation;
+            document.getElementById('exEn').innerText = card.example;
+            document.getElementById('exZh').innerText = card.exZh;
+            
+            document.getElementById('statsNum').innerText = `${totalOriginal - workingQueue.length + 1} / ${totalOriginal}`;
+            document.getElementById('progressBar').style.width = `${((totalOriginal - workingQueue.length) / totalOriginal) * 100}%`;
+        }
+
+        function showExam() {
+            document.getElementById('normalFront').style.display = 'none';
+            document.getElementById('normalBack').style.display = 'none';
+            document.getElementById('examFront').style.display = 'flex';
+            document.getElementById('examBack').style.display = 'flex';
+            document.getElementById('examTextEng').innerHTML = examData.english;
+            document.getElementById('examTextChi').innerHTML = examData.chinese;
+            document.getElementById('statsNum').innerText = "考核階段";
+            document.getElementById('progressBar').style.width = `100%`;
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            document.getElementById('cardContainer').classList.toggle('flipped');
+        }
+
+        function handleResponse(type) {
+            if (isExamMode || !isFlipped) return;
+            stats[type]++;
+            const current = workingQueue.shift();
+            if (type === 'again') workingQueue.splice(1, 0, current);
+            else if (type === 'hard') workingQueue.splice(Math.min(workingQueue.length, 3), 0, current);
+            else if (type === 'good') workingQueue.push(current);
+            render();
+        }
+
+        function setupKeyboard() {
+            document.onkeydown = (e) => {
+                const key = e.key.toLowerCase();
+                if (e.code === 'Space' || key === '0') { 
+                    e.preventDefault(); 
+                    if(!isFlipped) flipCard();
+                    else handleResponse('good'); 
+                }
+                if (!isExamMode && isFlipped) {
+                    if (key === '1' || key === 'a') handleResponse('again');
+                    if (key === '2' || key === 's') handleResponse('hard');
+                    if (key === '3' || key === 'd') handleResponse('good');
+                    if (key === '4' || key === 'f') handleResponse('easy');
+                }
+                if (key === '5' || key === 'g') playAudio();
+            };
+        }
+
+        function playAudio() {
+            let text = isExamMode ? examData.english : `${workingQueue[0].word}. ${workingQueue[0].example}`;
+            const cleanText = text.replace(/<\/?[^>]+(>|$)/g, ""); // 清除任何可能的HTML標籤
+            const msg = new SpeechSynthesisUtterance(cleanText);
+            if (preferredVoice) msg.voice = preferredVoice;
+            msg.lang = 'en-US';
+            msg.rate = 0.9;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(msg);
+        }
+
+        function resetData() {
+            localStorage.removeItem(STORAGE_KEY);
+            location.reload();
+        }
+
+        init();
+    </script>
+</body>
+</html>
